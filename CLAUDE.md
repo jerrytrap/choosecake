@@ -5,6 +5,8 @@
 ## 기술 스택
 
 - React, Vite, TypeScript
+- React Router, TanStack Query
+- Tailwind CSS
 - Vitest, React Testing Library
 - ESLint, Prettier
 
@@ -20,8 +22,9 @@
 
 - 컴포넌트와 훅은 TypeScript로 작성하고, `any` 사용을 피한다.
 - 컴포넌트 파일명은 PascalCase, 훅/유틸 파일명은 camelCase로 작성한다.
-- 하나의 컴포넌트는 하나의 책임만 갖도록 하고, 관련 파일(컴포넌트, 스타일, 테스트)은 같은 디렉터리에 둔다.
-- API 요청 로직은 컴포넌트에서 분리해 별도 훅이나 모듈로 둔다.
+- 화면 단위 컴포넌트는 `src/pages/`, API 호출 로직과 타입은 `src/api/`, 순수 유틸리티(토큰 저장 등)는 `src/lib/`에 둔다.
+- 서버 요청은 `src/api/`의 함수로만 하고, 컴포넌트에서 직접 `fetch`를 호출하지 않는다.
+- 스타일은 Tailwind 유틸리티 클래스로 작성하고, 별도 CSS 파일을 만들지 않는다.
 - ESLint/Prettier 규칙을 통과해야 커밋할 수 있다.
 
 ## 커밋, PR
