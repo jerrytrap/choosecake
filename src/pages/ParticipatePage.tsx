@@ -1,14 +1,13 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
-import { closePoll, getPoll, vote } from '../api/polls'
-import { getAdminToken } from '../lib/adminToken'
-import { getVoterToken } from '../lib/voterToken'
+import { closePoll, deletePoll, getMyPolls, getPoll, vote } from '../api/polls'
 
 export default function ParticipatePage() {
   const { code } = useParams<{ code: string }>()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -18,8 +17,13 @@ export default function ParticipatePage() {
     enabled: !!code,
   })
 
+  const myPollsQuery = useQuery({
+    queryKey: ['myPolls'],
+    queryFn: getMyPolls,
+  })
+
   const voteMutation = useMutation({
-    mutationFn: (optionId: number) => vote(code!, optionId, getVoterToken()),
+    mutationFn: (optionId: number) => vote(code!, optionId),
     onSuccess: () => navigate(`/${code}/results`),
     onError: (error) => {
       if (
@@ -34,12 +38,45 @@ export default function ParticipatePage() {
   })
 
   const closeMutation = useMutation({
-    mutationFn: (adminToken: string) => closePoll(code!, adminToken),
-    onSuccess: () => navigate(`/${code}/results`),
+    mutationFn: () => closePoll(code!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['myPolls'] })
+      pollQuery.refetch()
+    },
     onError: (error) => {
+      if (error instanceof ApiError && error.code === 'INVALID_ADMIN_TOKEN') {
+        setErrorMessage('이 브라우저에서 만든 투표가 아닙니다.')
+        return
+      }
       setErrorMessage(error instanceof ApiError ? error.message : '마감에 실패했습니다.')
     },
   })
+
+  const deleteMutation = useMutation({
+    mutationFn: () => deletePoll(code!),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['poll', code] })
+      queryClient.removeQueries({ queryKey: ['results', code] })
+      queryClient.invalidateQueries({ queryKey: ['myPolls'] })
+      navigate('/')
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'POLL_NOT_FOUND') {
+        queryClient.removeQueries({ queryKey: ['poll', code] })
+        queryClient.removeQueries({ queryKey: ['results', code] })
+        queryClient.invalidateQueries({ queryKey: ['myPolls'] })
+        navigate('/')
+        return
+      }
+      setErrorMessage(error instanceof ApiError ? error.message : '삭제에 실패했습니다.')
+    },
+  })
+
+  function handleDelete() {
+    if (window.confirm('투표와 모든 선택지, 결과가 삭제됩니다. 되돌릴 수 없는데 계속할까요?')) {
+      deleteMutation.mutate()
+    }
+  }
 
   if (!code) {
     return null
@@ -78,7 +115,7 @@ export default function ParticipatePage() {
   if (!poll) {
     return null
   }
-  const adminToken = getAdminToken(code)
+  const isOwner = myPollsQuery.data?.some((myPoll) => myPoll.code === code) ?? false
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-10">
@@ -132,15 +169,27 @@ export default function ParticipatePage() {
         </div>
       )}
 
-      {adminToken && !poll.closed && (
-        <button
-          type="button"
-          disabled={closeMutation.isPending}
-          onClick={() => closeMutation.mutate(adminToken)}
-          className="self-center text-sm font-medium text-gray-500 underline disabled:opacity-50"
-        >
-          {closeMutation.isPending ? '마감하는 중...' : '투표 마감하기'}
-        </button>
+      {isOwner && (
+        <div className="flex flex-col items-center gap-2">
+          {!poll.closed && (
+            <button
+              type="button"
+              disabled={closeMutation.isPending}
+              onClick={() => closeMutation.mutate()}
+              className="text-sm font-medium text-gray-500 underline disabled:opacity-50"
+            >
+              {closeMutation.isPending ? '마감하는 중...' : '투표 마감하기'}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={deleteMutation.isPending}
+            onClick={handleDelete}
+            className="text-sm font-medium text-red-500 underline disabled:opacity-50"
+          >
+            {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
+          </button>
+        </div>
       )}
     </main>
   )

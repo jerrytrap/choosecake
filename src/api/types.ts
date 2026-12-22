@@ -7,14 +7,6 @@ export interface PollResultOption extends PollOption {
   voteCount: number
 }
 
-export interface PollCreateResponse {
-  code: string
-  title: string
-  options: PollOption[]
-  closeAt: string | null
-  adminToken: string
-}
-
 export interface PollResponse {
   code: string
   title: string
@@ -39,9 +31,9 @@ export interface CreatePollRequest {
 
 export type ErrorCode =
   | 'INVALID_REQUEST'
-  | 'VOTER_TOKEN_REQUIRED'
   | 'OPTION_NOT_IN_POLL'
   | 'INVALID_ADMIN_TOKEN'
   | 'POLL_NOT_FOUND'
   | 'ALREADY_VOTED'
   | 'POLL_ALREADY_CLOSED'
+  | 'ALREADY_HAS_ACTIVE_POLL'
