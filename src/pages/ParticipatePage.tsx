@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { closePoll, deletePoll, getMyPolls, getPoll, vote } from '../api/polls'
+import { hasVoted, markVoted } from '../lib/votedPolls'
 
 export default function ParticipatePage() {
   const { code } = useParams<{ code: string }>()
@@ -25,12 +26,17 @@ export default function ParticipatePage() {
 
   const voteMutation = useMutation({
     mutationFn: (optionId: number) => vote(code!, optionId),
-    onSuccess: () => navigate(`/${code}/results`),
+    onSuccess: () => {
+      markVoted(code!)
+      navigate(`/${code}/results`)
+    },
     onError: (error) => {
-      if (
-        error instanceof ApiError &&
-        (error.code === 'ALREADY_VOTED' || error.code === 'POLL_ALREADY_CLOSED')
-      ) {
+      if (error instanceof ApiError && error.code === 'ALREADY_VOTED') {
+        markVoted(code!)
+        navigate(`/${code}/results`)
+        return
+      }
+      if (error instanceof ApiError && error.code === 'POLL_ALREADY_CLOSED') {
         navigate(`/${code}/results`)
         return
       }
@@ -117,6 +123,7 @@ export default function ParticipatePage() {
     return null
   }
   const isOwner = myPollsQuery.data?.some((myPoll) => myPoll.code === code) ?? false
+  const voted = hasVoted(code)
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-10">
@@ -128,6 +135,17 @@ export default function ParticipatePage() {
       {poll.closed ? (
         <div className="flex flex-col gap-3 text-center">
           <p className="text-gray-700">마감된 투표입니다.</p>
+          <button
+            type="button"
+            onClick={() => navigate(`/${code}/results`)}
+            className="rounded-md bg-gray-900 px-4 py-2.5 text-base font-semibold text-white hover:bg-gray-700"
+          >
+            결과 보기
+          </button>
+        </div>
+      ) : voted ? (
+        <div className="flex flex-col gap-3 text-center">
+          <p className="text-gray-700">이미 투표를 완료했습니다.</p>
           <button
             type="button"
             onClick={() => navigate(`/${code}/results`)}
