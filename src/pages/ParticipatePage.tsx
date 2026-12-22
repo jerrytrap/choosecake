@@ -20,6 +20,7 @@ export default function ParticipatePage() {
   const myPollsQuery = useQuery({
     queryKey: ['myPolls'],
     queryFn: getMyPolls,
+    retry: false,
   })
 
   const voteMutation = useMutation({
@@ -169,27 +170,36 @@ export default function ParticipatePage() {
         </div>
       )}
 
-      {isOwner && (
-        <div className="flex flex-col items-center gap-2">
-          {!poll.closed && (
+      {myPollsQuery.isError ? (
+        <p className="text-center text-xs text-gray-400">
+          관리자 권한을 확인하지 못했습니다.{' '}
+          <button type="button" onClick={() => myPollsQuery.refetch()} className="underline">
+            다시 확인
+          </button>
+        </p>
+      ) : (
+        isOwner && (
+          <div className="flex flex-col items-center gap-2">
+            {!poll.closed && (
+              <button
+                type="button"
+                disabled={closeMutation.isPending}
+                onClick={() => closeMutation.mutate()}
+                className="text-sm font-medium text-gray-500 underline disabled:opacity-50"
+              >
+                {closeMutation.isPending ? '마감하는 중...' : '투표 마감하기'}
+              </button>
+            )}
             <button
               type="button"
-              disabled={closeMutation.isPending}
-              onClick={() => closeMutation.mutate()}
-              className="text-sm font-medium text-gray-500 underline disabled:opacity-50"
+              disabled={deleteMutation.isPending}
+              onClick={handleDelete}
+              className="text-sm font-medium text-red-500 underline disabled:opacity-50"
             >
-              {closeMutation.isPending ? '마감하는 중...' : '투표 마감하기'}
+              {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
             </button>
-          )}
-          <button
-            type="button"
-            disabled={deleteMutation.isPending}
-            onClick={handleDelete}
-            className="text-sm font-medium text-red-500 underline disabled:opacity-50"
-          >
-            {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
-          </button>
-        </div>
+          </div>
+        )
       )}
     </main>
   )

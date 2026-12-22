@@ -19,7 +19,8 @@ export default function ResultsPage() {
     retry: (failureCount, error) =>
       !(error instanceof ApiError && error.code === 'POLL_NOT_FOUND') && failureCount < 3,
     refetchInterval: (query) => {
-      if (query.state.status === 'error') {
+      const error = query.state.error
+      if (error instanceof ApiError && error.code === 'POLL_NOT_FOUND') {
         return false
       }
       return query.state.data?.closed ? false : POLL_INTERVAL_MS
@@ -29,6 +30,7 @@ export default function ResultsPage() {
   const myPollsQuery = useQuery({
     queryKey: ['myPolls'],
     queryFn: getMyPolls,
+    retry: false,
   })
 
   const deleteMutation = useMutation({
@@ -137,15 +139,24 @@ export default function ResultsPage() {
 
       {errorMessage && <p className="text-center text-sm text-red-600">{errorMessage}</p>}
 
-      {isOwner && (
-        <button
-          type="button"
-          disabled={deleteMutation.isPending}
-          onClick={handleDelete}
-          className="self-center text-sm font-medium text-red-500 underline disabled:opacity-50"
-        >
-          {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
-        </button>
+      {myPollsQuery.isError ? (
+        <p className="text-center text-xs text-gray-400">
+          관리자 권한을 확인하지 못했습니다.{' '}
+          <button type="button" onClick={() => myPollsQuery.refetch()} className="underline">
+            다시 확인
+          </button>
+        </p>
+      ) : (
+        isOwner && (
+          <button
+            type="button"
+            disabled={deleteMutation.isPending}
+            onClick={handleDelete}
+            className="self-center text-sm font-medium text-red-500 underline disabled:opacity-50"
+          >
+            {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
+          </button>
+        )
       )}
     </main>
   )

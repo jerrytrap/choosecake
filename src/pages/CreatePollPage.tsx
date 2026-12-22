@@ -23,6 +23,7 @@ export default function CreatePollPage() {
   const myPollsQuery = useQuery({
     queryKey: ['myPolls'],
     queryFn: getMyPolls,
+    retry: false,
   })
 
   const createMutation = useMutation({
@@ -95,6 +96,21 @@ export default function CreatePollPage() {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-4">
         <p className="text-gray-500">불러오는 중...</p>
+      </main>
+    )
+  }
+
+  if (myPollsQuery.isError) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
+        <p className="text-gray-700">내 투표 정보를 확인하지 못했습니다.</p>
+        <button
+          type="button"
+          onClick={() => myPollsQuery.refetch()}
+          className="text-sm font-medium text-gray-600 underline"
+        >
+          다시 시도
+        </button>
       </main>
     )
   }
