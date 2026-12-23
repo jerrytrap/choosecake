@@ -13,11 +13,11 @@ vi.mock('./api/polls', async (importOriginal) => {
   }
 })
 
-function renderApp() {
+function renderApp(path = '/new') {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -25,6 +25,16 @@ function renderApp() {
 }
 
 describe('App', () => {
+  it('첫 화면은 랜딩 페이지이고 투표 만들기로 이동할 수 있다', async () => {
+    renderApp('/')
+    expect(
+      screen.getByRole('heading', { level: 1, name: /손 들기보다 빠르게/ }),
+    ).toBeInTheDocument()
+    const createLinks = screen.getAllByRole('link', { name: /투표 만들기/ })
+    expect(createLinks.length).toBeGreaterThan(0)
+    createLinks.forEach((link) => expect(link).toHaveAttribute('href', '/new'))
+  })
+
   it('내 투표가 없으면 투표 생성 화면이 렌더링된다', async () => {
     renderApp()
     expect(await screen.findByRole('heading', { name: '투표 만들기' })).toBeInTheDocument()
