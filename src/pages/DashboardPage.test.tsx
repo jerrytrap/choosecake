@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -85,6 +85,36 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('생성자만 볼 수 있는 페이지입니다.')).toBeInTheDocument()
     expect(subscribeToResultsStream).not.toHaveBeenCalled()
+  })
+
+  it('초기 REST 응답이 SSE보다 늦게 도착해도 최신 SSE 결과를 덮어쓰지 않는다', async () => {
+    vi.mocked(getMyPolls).mockResolvedValue([poll])
+    vi.mocked(getPoll).mockResolvedValue(poll)
+
+    const staleResult = { ...result, totalVotes: 1 }
+    const freshResult = { ...result, totalVotes: 5 }
+    let resolveResults: (value: typeof result) => void = () => {}
+    vi.mocked(getResults).mockReturnValue(
+      new Promise((resolve) => {
+        resolveResults = resolve
+      }),
+    )
+    vi.mocked(subscribeToResultsStream).mockImplementation((_code, onResult) => {
+      onResult(freshResult)
+      return vi.fn()
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('총 5표')).toBeInTheDocument()
+
+    resolveResults(staleResult)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+
+    expect(screen.getByText('총 5표')).toBeInTheDocument()
+    expect(screen.queryByText('총 1표')).not.toBeInTheDocument()
   })
 
   it('스크린 표시 토글을 켜면 localStorage에 저장된다', async () => {

@@ -28,18 +28,23 @@ export function loadTurnstile(): Promise<TurnstileApi> {
   }
   if (!loadPromise) {
     loadPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      const fail = (error: Error) => {
+        loadPromise = null
+        script.remove()
+        reject(error)
+      }
       window.__onTurnstileLoad = () => {
         if (window.turnstile) {
           resolve(window.turnstile)
         } else {
-          reject(new Error('Turnstile를 초기화하지 못했습니다.'))
+          fail(new Error('Turnstile를 초기화하지 못했습니다.'))
         }
       }
-      const script = document.createElement('script')
       script.src = `${SCRIPT_URL}?onload=__onTurnstileLoad`
       script.async = true
       script.defer = true
-      script.onerror = () => reject(new Error('Turnstile 스크립트를 불러오지 못했습니다.'))
+      script.onerror = () => fail(new Error('Turnstile 스크립트를 불러오지 못했습니다.'))
       document.head.appendChild(script)
     })
   }

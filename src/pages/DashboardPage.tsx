@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import {
@@ -42,9 +42,17 @@ export default function DashboardPage() {
     retry: false,
   })
 
+  const hasStreamedRef = useRef(false)
+
   const resultsQuery = useQuery({
     queryKey: ['results', code],
-    queryFn: () => getResults(code!),
+    queryFn: async () => {
+      const fetched = await getResults(code!)
+      if (hasStreamedRef.current) {
+        return queryClient.getQueryData<PollResultResponse>(['results', code]) ?? fetched
+      }
+      return fetched
+    },
     enabled: !!code && isOwner,
     retry: (failureCount, error) =>
       !(error instanceof ApiError && error.code === 'POLL_NOT_FOUND') && failureCount < 3,
@@ -67,9 +75,13 @@ export default function DashboardPage() {
     return subscribeToResultsStream(
       code,
       (result) => {
+        hasStreamedRef.current = true
         queryClient.setQueryData<PollResultResponse>(['results', code], result)
       },
-      () => setStreamFailed(true),
+      () => {
+        hasStreamedRef.current = false
+        setStreamFailed(true)
+      },
     )
   }, [code, isOwner, streamFailed, queryClient])
 
