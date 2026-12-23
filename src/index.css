@@ -1,1 +1,26 @@
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Gowun Dodum', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Jua', 'Gowun Dodum', ui-sans-serif, sans-serif;
+  --font-logo: 'Fredoka', ui-sans-serif, sans-serif;
+
+  --color-brand: #0d3b8c;
+  --color-brand-hover: #082a66;
+  --color-accent: #1e88e5;
+  --color-ink: #0f1e3d;
+  --color-muted: #4a5875;
+  --color-line: #dce6f2;
+  --color-tint: #f2f7fd;
+  --color-track: #eaf1fb;
+  --color-danger: #c62828;
+}
+
+/* 스크롤바가 생기고 사라져도 가운데 정렬된 헤더와 본문이 옆으로 밀리지 않게 자리를 고정한다. */
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  @apply bg-white font-sans text-ink;
+}
