@@ -59,7 +59,7 @@ describe('CreatePollPage', () => {
 
     expect(await screen.findByRole('heading', { name: '내 투표' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '대시보드' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '화면' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '화면 띄우기' })).toBeInTheDocument()
   })
 
   it('자동 마감 프리셋에는 사용 안 함이 없고 기본값은 5분이다', async () => {
@@ -69,7 +69,7 @@ describe('CreatePollPage', () => {
 
     await screen.findByLabelText('질문')
     expect(screen.queryByRole('button', { name: '사용 안 함' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '5분' })).toHaveClass('bg-gray-900')
+    expect(screen.getByRole('button', { name: '5분' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('프리셋을 고르지 않고 제출하면 5분 뒤 시각으로 closeAt을 계산해 보낸다', async () => {
