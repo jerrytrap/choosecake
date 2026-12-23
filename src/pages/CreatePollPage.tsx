@@ -1,15 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { createPoll, deletePoll, getMyPolls } from '../api/polls'
+import { loadTurnstile, type TurnstileApi } from '../lib/turnstile'
 
 const MIN_OPTIONS = 2
 const MAX_OPTIONS = 10
 const MAX_LENGTH = 255
+const MAX_CLOSE_MINUTES = 24 * 60
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY
 
-function toKstLocalDateTime(datetimeLocalValue: string): string {
-  return `${datetimeLocalValue}:00`
+const CLOSE_PRESETS = [
+  { label: '5분', minutes: 5 },
+  { label: '10분', minutes: 10 },
+  { label: '30분', minutes: 30 },
+  { label: '1시간', minutes: 60 },
+  { label: '직접 지정', minutes: 'custom' },
+] as const
+
+type CloseOption = (typeof CLOSE_PRESETS)[number]['label']
+
+function formatKstDateTime(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
 export default function CreatePollPage() {
@@ -17,21 +33,62 @@ export default function CreatePollPage() {
   const queryClient = useQueryClient()
   const [title, setTitle] = useState('')
   const [options, setOptions] = useState(['', ''])
-  const [closeAt, setCloseAt] = useState('')
+  const [closeOption, setCloseOption] = useState<CloseOption>('5분')
+  const [customMinutes, setCustomMinutes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const turnstileContainerRef = useRef<HTMLDivElement>(null)
+  const turnstileWidgetIdRef = useRef<string | null>(null)
+  const turnstileApiRef = useRef<TurnstileApi | null>(null)
 
   const myPollsQuery = useQuery({
     queryKey: ['myPolls'],
     queryFn: getMyPolls,
     retry: false,
   })
+  const myPolls = myPollsQuery.data ?? []
+  const showCreateForm = !myPollsQuery.isLoading && !myPollsQuery.isError && myPolls.length === 0
+
+  useEffect(() => {
+    if (!showCreateForm) {
+      return
+    }
+    let cancelled = false
+    loadTurnstile()
+      .then((turnstile) => {
+        if (cancelled || !turnstileContainerRef.current) {
+          return
+        }
+        turnstileApiRef.current = turnstile
+        turnstileWidgetIdRef.current = turnstile.render(turnstileContainerRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          callback: (token) => setTurnstileToken(token),
+          'expired-callback': () => setTurnstileToken(null),
+          'error-callback': () => setTurnstileToken(null),
+        })
+      })
+      .catch(() => {
+        setErrorMessage('보안 인증 위젯을 불러오지 못했습니다.')
+      })
+    return () => {
+      cancelled = true
+      if (turnstileWidgetIdRef.current) {
+        turnstileApiRef.current?.remove(turnstileWidgetIdRef.current)
+        turnstileWidgetIdRef.current = null
+      }
+    }
+  }, [showCreateForm])
 
   const createMutation = useMutation({
     mutationFn: createPoll,
     onSuccess: (data) => {
-      navigate(`/${data.code}`)
+      navigate(`/${data.code}/dashboard`)
     },
     onError: (error) => {
+      setTurnstileToken(null)
+      if (turnstileWidgetIdRef.current) {
+        turnstileApiRef.current?.reset(turnstileWidgetIdRef.current)
+      }
       if (error instanceof ApiError && error.code === 'ALREADY_HAS_ACTIVE_POLL') {
         queryClient.invalidateQueries({ queryKey: ['myPolls'] })
       }
@@ -65,6 +122,18 @@ export default function CreatePollPage() {
     setOptions((prev) => (prev.length > MIN_OPTIONS ? prev.filter((_, i) => i !== index) : prev))
   }
 
+  function resolveCloseMinutes(): number | null {
+    const preset = CLOSE_PRESETS.find((option) => option.label === closeOption)
+    if (!preset) {
+      return null
+    }
+    if (preset.minutes !== 'custom') {
+      return preset.minutes
+    }
+    const parsed = Number(customMinutes)
+    return Number.isInteger(parsed) ? parsed : null
+  }
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     setErrorMessage(null)
@@ -79,10 +148,23 @@ export default function CreatePollPage() {
       return
     }
 
+    const minutes = resolveCloseMinutes()
+    if (minutes === null || minutes < 1 || minutes > MAX_CLOSE_MINUTES) {
+      setErrorMessage('마감 시간은 1분 이상 24시간 이내로 설정해주세요.')
+      return
+    }
+    const closeAt = formatKstDateTime(new Date(Date.now() + minutes * 60_000))
+
+    if (!turnstileToken) {
+      setErrorMessage('보안 인증을 완료해주세요.')
+      return
+    }
+
     createMutation.mutate({
       title: title.trim(),
       options: trimmedOptions,
-      closeAt: closeAt ? toKstLocalDateTime(closeAt) : null,
+      closeAt,
+      turnstileToken,
     })
   }
 
@@ -114,8 +196,6 @@ export default function CreatePollPage() {
       </main>
     )
   }
-
-  const myPolls = myPollsQuery.data ?? []
 
   if (myPolls.length > 0) {
     return (
@@ -149,10 +229,17 @@ export default function CreatePollPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate(`/${poll.code}/results`)}
+                  onClick={() => navigate(`/${poll.code}/dashboard`)}
                   className="text-sm font-medium text-gray-700 underline"
                 >
-                  결과 보기
+                  대시보드
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/${poll.code}/screen`)}
+                  className="text-sm font-medium text-gray-700 underline"
+                >
+                  화면
                 </button>
                 <button
                   type="button"
@@ -174,7 +261,7 @@ export default function CreatePollPage() {
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-10">
       <h1 className="text-2xl font-bold text-gray-900">투표 만들기</h1>
 
-      <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="title" className="text-sm font-medium text-gray-700">
             질문
@@ -226,17 +313,40 @@ export default function CreatePollPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="closeAt" className="text-sm font-medium text-gray-700">
-            자동 마감 시각 (선택)
-          </label>
-          <input
-            id="closeAt"
-            type="datetime-local"
-            value={closeAt}
-            onChange={(event) => setCloseAt(event.target.value)}
-            className="rounded-md border border-gray-300 px-3 py-2 text-base focus:border-gray-900 focus:outline-none"
-          />
+          <span className="text-sm font-medium text-gray-700">자동 마감 (최대 24시간)</span>
+          <div className="flex flex-wrap gap-2">
+            {CLOSE_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setCloseOption(preset.label)}
+                className={`rounded-md border px-3 py-1.5 text-sm font-medium ${
+                  closeOption === preset.label
+                    ? 'border-gray-900 bg-gray-900 text-white'
+                    : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          {closeOption === '직접 지정' && (
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={MAX_CLOSE_MINUTES}
+                value={customMinutes}
+                onChange={(event) => setCustomMinutes(event.target.value)}
+                placeholder="분"
+                className="w-24 rounded-md border border-gray-300 px-3 py-2 text-base focus:border-gray-900 focus:outline-none"
+              />
+              <span className="text-sm text-gray-700">분 뒤 마감</span>
+            </div>
+          )}
         </div>
+
+        <div ref={turnstileContainerRef} />
 
         {errorMessage && <p className="text-sm text-red-600">{errorMessage}</p>}
 

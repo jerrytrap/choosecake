@@ -1,0 +1,106 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getMyPolls, getPoll, getResults, subscribeToResultsStream } from '../api/polls'
+import { getShowResultsOnScreen } from '../lib/screenSettings'
+import DashboardPage from './DashboardPage'
+
+vi.mock('../api/polls', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/polls')>()
+  return {
+    ...actual,
+    getMyPolls: vi.fn(),
+    getPoll: vi.fn(),
+    getResults: vi.fn(),
+    subscribeToResultsStream: vi.fn(),
+  }
+})
+
+const poll = {
+  code: '123456',
+  title: '점심 뭐 먹지?',
+  options: [
+    { id: 1, content: '한식' },
+    { id: 2, content: '중식' },
+  ],
+  closeAt: null,
+  closed: false,
+}
+
+const result = {
+  code: '123456',
+  title: '점심 뭐 먹지?',
+  totalVotes: 1,
+  options: [
+    { id: 1, content: '한식', voteCount: 1 },
+    { id: 2, content: '중식', voteCount: 0 },
+  ],
+  closed: false,
+}
+
+function renderPage() {
+  const queryClient = new QueryClient()
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/123456/dashboard']}>
+        <Routes>
+          <Route path="/:code/dashboard" element={<DashboardPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('DashboardPage', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('생성자면 실시간 결과와 관리 버튼을 보여주고 스트림을 구독한다', async () => {
+    vi.mocked(getMyPolls).mockResolvedValue([poll])
+    vi.mocked(getPoll).mockResolvedValue(poll)
+    vi.mocked(getResults).mockResolvedValue(result)
+    vi.mocked(subscribeToResultsStream).mockReturnValue(vi.fn())
+
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: result.title })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '투표 마감하기' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '투표 삭제하기' })).toBeInTheDocument()
+    expect(subscribeToResultsStream).toHaveBeenCalledWith(
+      '123456',
+      expect.any(Function),
+      expect.any(Function),
+    )
+  })
+
+  it('생성자가 아니면 접근이 막힌다', async () => {
+    vi.mocked(getMyPolls).mockResolvedValue([])
+    vi.mocked(getPoll).mockResolvedValue(poll)
+    vi.mocked(getResults).mockResolvedValue(result)
+
+    renderPage()
+
+    expect(await screen.findByText('생성자만 볼 수 있는 페이지입니다.')).toBeInTheDocument()
+    expect(subscribeToResultsStream).not.toHaveBeenCalled()
+  })
+
+  it('스크린 표시 토글을 켜면 localStorage에 저장된다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMyPolls).mockResolvedValue([poll])
+    vi.mocked(getPoll).mockResolvedValue(poll)
+    vi.mocked(getResults).mockResolvedValue(result)
+    vi.mocked(subscribeToResultsStream).mockReturnValue(vi.fn())
+
+    renderPage()
+
+    const toggle = await screen.findByRole('checkbox')
+    expect(getShowResultsOnScreen('123456')).toBe(false)
+
+    await user.click(toggle)
+
+    expect(getShowResultsOnScreen('123456')).toBe(true)
+  })
+})
