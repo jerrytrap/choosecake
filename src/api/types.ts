@@ -27,6 +27,7 @@ export interface CreatePollRequest {
   title: string
   options: string[]
   closeAt?: string | null
+  turnstileToken: string
 }
 
 export type ErrorCode =

@@ -1,4 +1,4 @@
-import { request } from './client'
+import { buildApiUrl, request } from './client'
 import type { CreatePollRequest, PollResponse, PollResultResponse } from './types'
 
 export function createPoll(payload: CreatePollRequest) {
@@ -37,4 +37,28 @@ export function getMyPolls() {
 
 export function getResults(code: string) {
   return request<PollResultResponse>(`/polls/${code}/results`)
+}
+
+export function subscribeToResultsStream(
+  code: string,
+  onResult: (result: PollResultResponse) => void,
+  onError: () => void,
+): () => void {
+  const eventSource = new EventSource(buildApiUrl(`/polls/${code}/results/stream`), {
+    withCredentials: true,
+  })
+
+  eventSource.addEventListener('result', (event) => {
+    const result = JSON.parse((event as MessageEvent<string>).data) as PollResultResponse
+    onResult(result)
+    if (result.closed) {
+      eventSource.close()
+    }
+  })
+
+  eventSource.onerror = () => {
+    onError()
+  }
+
+  return () => eventSource.close()
 }
