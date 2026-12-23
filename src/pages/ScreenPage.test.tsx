@@ -77,17 +77,17 @@ describe('ScreenPage', () => {
 
     expect(await screen.findByRole('heading', { name: poll.title })).toBeInTheDocument()
     expect(await screen.findByText('총 3표')).toBeInTheDocument()
-    expect(screen.getByText('2표 (67%)')).toBeInTheDocument()
+    expect(screen.getByText('2표 · 67%')).toBeInTheDocument()
   })
 
   it('참여 QR코드를 보여준다', async () => {
     vi.mocked(getPoll).mockResolvedValue(poll)
     vi.mocked(getResults).mockResolvedValue(result)
 
-    const { container } = renderPage()
+    renderPage()
 
     expect(await screen.findByRole('heading', { name: poll.title })).toBeInTheDocument()
-    expect(container.querySelector('svg')).toBeInTheDocument()
+    expect(screen.getByTitle('참여용 QR 코드')).toBeInTheDocument()
   })
 
   it('마감 시각이 있으면 남은 시간을 보여준다', async () => {
@@ -99,16 +99,16 @@ describe('ScreenPage', () => {
 
     renderPage()
 
-    expect(await screen.findByText(/^남은 시간: /)).toBeInTheDocument()
+    expect(await screen.findByText(/ 남음$/)).toBeInTheDocument()
   })
 
   it('마감된 투표면 QR코드 대신 마감 안내를 보여준다', async () => {
     vi.mocked(getPoll).mockResolvedValue({ ...poll, closed: true })
     vi.mocked(getResults).mockResolvedValue({ ...result, closed: true })
 
-    const { container } = renderPage()
+    renderPage()
 
     expect(await screen.findByText('마감되었습니다.')).toBeInTheDocument()
-    expect(container.querySelector('svg')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('참여용 QR 코드')).not.toBeInTheDocument()
   })
 })

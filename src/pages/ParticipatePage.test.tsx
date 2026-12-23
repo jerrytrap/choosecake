@@ -52,6 +52,16 @@ describe('ParticipatePage', () => {
     expect(screen.getByRole('button', { name: '투표하기' })).toBeInTheDocument()
   })
 
+  it('선택지마다 생성 순서대로 번호가 붙는다', async () => {
+    vi.mocked(getPoll).mockResolvedValue(poll)
+
+    renderPage()
+
+    await screen.findByRole('heading', { name: poll.title })
+    expect(screen.getByText('1')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+  })
+
   it('이미 투표한 코드면 투표 폼 대신 완료 안내가 보인다', async () => {
     vi.mocked(getPoll).mockResolvedValue(poll)
     markVoted(poll.code)
@@ -59,7 +69,7 @@ describe('ParticipatePage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: poll.title })).toBeInTheDocument()
-    expect(screen.getByText('투표가 완료되었습니다.')).toBeInTheDocument()
+    expect(screen.getByText('투표했어요!')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '투표하기' })).not.toBeInTheDocument()
   })
 
@@ -69,7 +79,7 @@ describe('ParticipatePage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: poll.title })).toBeInTheDocument()
-    expect(screen.getByText('마감된 투표입니다.')).toBeInTheDocument()
+    expect(screen.getByText('마감된 투표예요')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '투표하기' })).not.toBeInTheDocument()
   })
 })

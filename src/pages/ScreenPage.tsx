@@ -4,11 +4,35 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getPoll, getResults } from '../api/polls'
+import { ClockIcon } from '../components/icons'
+import Logo from '../components/Logo'
+import ResultBars from '../components/ResultBars'
+import { RetryButton } from '../components/StatusScreen'
 import { formatRemaining } from '../lib/remainingTime'
 import { getShowResultsOnScreen, getShowResultsStorageKey } from '../lib/screenSettings'
 
 const POLL_INTERVAL_MS = 3000
 const TICK_MS = 1000
+const DENSE_OPTION_COUNT = 6
+const STAGE_WIDTH = 1920
+const STAGE_HEIGHT = 1080
+
+function getStageScale() {
+  return Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / STAGE_HEIGHT)
+}
+
+// 스크린은 1920×1080 무대 하나로 그리고, 실제 화면 크기에 맞춰 비율 그대로 확대·축소한다.
+function useStageScale() {
+  const [scale, setScale] = useState(getStageScale)
+  useEffect(() => {
+    function handleResize() {
+      setScale(getStageScale())
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+  return scale
+}
 
 export default function ScreenPage() {
   const { code } = useParams<{ code: string }>()
@@ -16,6 +40,7 @@ export default function ScreenPage() {
     code ? getShowResultsOnScreen(code) : false,
   )
   const [now, setNow] = useState(() => Date.now())
+  const stageScale = useStageScale()
 
   useEffect(() => {
     if (!code) {
@@ -64,8 +89,8 @@ export default function ScreenPage() {
 
   if (pollQuery.isLoading) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-4">
-        <p className="text-gray-500">불러오는 중...</p>
+      <main className="flex min-h-screen items-center justify-center bg-white px-6">
+        <p className="text-2xl text-muted">불러오는 중...</p>
       </main>
     )
   }
@@ -74,21 +99,13 @@ export default function ScreenPage() {
     const isNotFound =
       pollQuery.error instanceof ApiError && pollQuery.error.code === 'POLL_NOT_FOUND'
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="text-gray-700">
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white px-6 text-center">
+        <p className="text-2xl text-muted">
           {isNotFound
             ? '삭제되었거나 존재하지 않는 투표입니다.'
             : '투표 정보를 불러오지 못했습니다.'}
         </p>
-        {!isNotFound && (
-          <button
-            type="button"
-            onClick={() => pollQuery.refetch()}
-            className="text-sm font-medium text-gray-600 underline"
-          >
-            다시 시도
-          </button>
-        )}
+        {!isNotFound && <RetryButton onClick={() => pollQuery.refetch()} />}
       </main>
     )
   }
@@ -100,74 +117,119 @@ export default function ScreenPage() {
 
   const results = showResults ? resultsQuery.data : undefined
   const participateUrl = `${window.location.origin}/${poll.code}`
-  const remainingLabel = poll.closed
-    ? '마감되었습니다.'
-    : poll.closeAt
-      ? `남은 시간: ${formatRemaining(new Date(poll.closeAt).getTime() - now)}`
-      : null
+  const remainingLabel = poll.closeAt
+    ? `${formatRemaining(new Date(poll.closeAt).getTime() - now)} 남음`
+    : null
+
+  const dense = poll.options.length > DENSE_OPTION_COUNT
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-8 px-6 py-10">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <div className="flex items-center gap-2">
-          <h1 className="text-3xl font-bold text-gray-900">{poll.title}</h1>
-          {poll.closed && (
-            <span className="rounded-full bg-gray-900 px-2 py-0.5 text-sm font-medium text-white">
-              마감
-            </span>
-          )}
-        </div>
+    <div className="fixed inset-0 flex items-center justify-center overflow-hidden bg-white">
+      <main
+        className="flex flex-none flex-col gap-8 bg-white px-16 pt-10 pb-12"
+        style={{
+          width: STAGE_WIDTH,
+          height: STAGE_HEIGHT,
+          transform: `scale(${stageScale})`,
+        }}
+      >
+        <Logo />
 
-        {!poll.closed && (
-          <div className="rounded-md border border-gray-300 bg-white p-3">
-            <QRCodeSVG value={participateUrl} size={180} />
-          </div>
-        )}
-
-        <div className="flex flex-col gap-1">
-          <p className="text-base text-gray-500">참여 코드: {poll.code}</p>
-          {remainingLabel && <p className="text-sm text-gray-500">{remainingLabel}</p>}
-        </div>
-      </div>
-
-      {results ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-center text-sm text-gray-500">총 {results.totalVotes}표</p>
-          {results.options.map((option) => {
-            const percentage =
-              results.totalVotes === 0
-                ? 0
-                : Math.round((option.voteCount / results.totalVotes) * 100)
-            return (
-              <div key={option.id} className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-base">
-                  <span className="font-medium text-gray-900">{option.content}</span>
-                  <span className="text-gray-500">
-                    {option.voteCount}표 ({percentage}%)
-                  </span>
-                </div>
-                <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100">
-                  <div
-                    className="h-full rounded-full bg-gray-900"
-                    style={{ width: `${percentage}%` }}
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {poll.options.map((option) => (
-            <div
-              key={option.id}
-              className="rounded-md border border-gray-300 px-4 py-3 text-center text-lg text-gray-900"
+        <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-14">
+          <div className={`flex min-w-0 flex-col justify-center ${dense ? 'gap-6' : 'gap-8'}`}>
+            <h1
+              className={`font-display leading-tight tracking-tight ${
+                dense ? 'text-[48px]' : 'text-[56px]'
+              }`}
             >
-              {option.content}
-            </div>
-          ))}
+              {poll.title}
+            </h1>
+            {results ? (
+              <ResultBars
+                options={results.options}
+                totalVotes={results.totalVotes}
+                label={`${poll.title} 결과`}
+                size={dense ? 'lgDense' : 'lg'}
+                sortByVotes
+              />
+            ) : (
+              <ol className={`flex flex-col ${dense ? 'gap-2.5' : 'gap-4.5'}`}>
+                {poll.options.map((option, index) => (
+                  <li
+                    key={option.id}
+                    className={`flex items-center rounded-3xl border-[1.5px] border-line bg-tint font-display leading-tight ${
+                      dense ? 'gap-4 px-6 py-2.5 text-[32px]' : 'gap-5 px-8 py-5 text-[44px]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex flex-none items-center justify-center rounded-full bg-brand text-white ${
+                        dense ? 'h-11 w-11 text-xl' : 'h-14 w-14 text-[28px]'
+                      }`}
+                    >
+                      {index + 1}
+                    </span>
+                    {option.content}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          <div className="flex min-h-0 min-w-0 flex-col gap-4">
+            {poll.closed ? (
+              <div className="flex h-28 flex-none items-center justify-center rounded-3xl bg-muted font-display text-[56px] leading-none text-white">
+                마감되었습니다.
+              </div>
+            ) : (
+              remainingLabel && (
+                <div className="flex h-28 flex-none items-center justify-center gap-5 rounded-3xl bg-track px-6 font-display text-[64px] leading-none whitespace-nowrap text-brand">
+                  <ClockIcon size={54} />
+                  {remainingLabel}
+                </div>
+              )
+            )}
+
+            {!poll.closed && (
+              <>
+                {/* 결과 표시를 켜고 꺼도 QR 크기가 같도록 이 칸은 높이를 고정한다. */}
+                <div className="flex h-24 flex-none items-center justify-center gap-4 rounded-3xl bg-tint px-6">
+                  {results ? (
+                    <>
+                      <span className="font-display text-[28px] text-muted">지금까지</span>
+                      <span className="font-display text-[52px] leading-none text-brand">
+                        총 {results.totalVotes}표
+                      </span>
+                    </>
+                  ) : (
+                    <span className="font-display text-[34px] text-muted">
+                      휴대폰 카메라로 QR을 찍어 주세요
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex min-h-0 flex-1 flex-col items-center gap-3.5 rounded-[28px] border-[1.5px] border-line bg-white p-6 text-center shadow-[0_20px_48px_rgba(13,59,140,0.10)]">
+                  <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+                    <QRCodeSVG
+                      value={participateUrl}
+                      size={512}
+                      fgColor="#0F1E3D"
+                      title="참여용 QR 코드"
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  </div>
+                  <div className="flex items-baseline gap-4">
+                    <span className="font-display text-[28px] text-muted">참여 코드</span>
+                    <span className="font-display text-[44px] leading-none tracking-[0.1em] text-brand">
+                      {poll.code}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      )}
-    </main>
+      </main>
+    </div>
   )
 }

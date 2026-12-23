@@ -11,6 +11,11 @@ import {
   subscribeToResultsStream,
 } from '../api/polls'
 import type { PollResultResponse } from '../api/types'
+import AppHeader from '../components/AppHeader'
+import { ScreenIcon } from '../components/icons'
+import PollStatusBadge from '../components/PollStatusBadge'
+import ResultBars from '../components/ResultBars'
+import StatusScreen, { RetryButton } from '../components/StatusScreen'
 import { formatRemaining } from '../lib/remainingTime'
 import { getShowResultsOnScreen, setShowResultsOnScreen } from '../lib/screenSettings'
 
@@ -124,14 +129,14 @@ export default function DashboardPage() {
       queryClient.removeQueries({ queryKey: ['poll', code] })
       queryClient.removeQueries({ queryKey: ['results', code] })
       queryClient.invalidateQueries({ queryKey: ['myPolls'] })
-      navigate('/')
+      navigate('/new')
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'POLL_NOT_FOUND') {
         queryClient.removeQueries({ queryKey: ['poll', code] })
         queryClient.removeQueries({ queryKey: ['results', code] })
         queryClient.invalidateQueries({ queryKey: ['myPolls'] })
-        navigate('/')
+        navigate('/new')
         return
       }
       setErrorMessage(error instanceof ApiError ? error.message : '삭제에 실패했습니다.')
@@ -149,65 +154,45 @@ export default function DashboardPage() {
   }
 
   if (myPollsQuery.isLoading) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-4">
-        <p className="text-gray-500">불러오는 중...</p>
-      </main>
-    )
+    return <StatusScreen message="불러오는 중..." />
   }
 
   if (myPollsQuery.isError) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="text-gray-700">생성자 권한을 확인하지 못했습니다.</p>
-        <button
-          type="button"
-          onClick={() => myPollsQuery.refetch()}
-          className="text-sm font-medium text-gray-600 underline"
-        >
-          다시 시도
-        </button>
-      </main>
+      <StatusScreen message="생성자 권한을 확인하지 못했습니다.">
+        <RetryButton onClick={() => myPollsQuery.refetch()} />
+      </StatusScreen>
     )
   }
 
   if (!isOwner) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="text-gray-700">생성자만 볼 수 있는 페이지입니다.</p>
-        <Link to="/" className="text-sm font-medium text-gray-600 underline">
+      <StatusScreen message="생성자만 볼 수 있는 페이지입니다.">
+        <Link
+          to="/"
+          className="inline-flex h-11 items-center rounded-2xl bg-brand px-5 font-display text-white hover:bg-brand-hover"
+        >
           홈으로
         </Link>
-      </main>
+      </StatusScreen>
     )
   }
 
   if (resultsQuery.isLoading) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-4">
-        <p className="text-gray-500">불러오는 중...</p>
-      </main>
-    )
+    return <StatusScreen message="불러오는 중..." />
   }
 
   if (resultsQuery.isError || !result) {
     const isNotFound =
       resultsQuery.error instanceof ApiError && resultsQuery.error.code === 'POLL_NOT_FOUND'
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="text-gray-700">
-          {isNotFound ? '삭제되었거나 존재하지 않는 투표입니다.' : '결과를 불러오지 못했습니다.'}
-        </p>
-        {!isNotFound && (
-          <button
-            type="button"
-            onClick={() => resultsQuery.refetch()}
-            className="text-sm font-medium text-gray-600 underline"
-          >
-            다시 시도
-          </button>
-        )}
-      </main>
+      <StatusScreen
+        message={
+          isNotFound ? '삭제되었거나 존재하지 않는 투표입니다.' : '결과를 불러오지 못했습니다.'
+        }
+      >
+        {!isNotFound && <RetryButton onClick={() => resultsQuery.refetch()} />}
+      </StatusScreen>
     )
   }
 
@@ -215,89 +200,113 @@ export default function DashboardPage() {
   const remainingLabel = result.closed
     ? '마감되었습니다.'
     : closeAt
-      ? `남은 시간: ${formatRemaining(new Date(closeAt).getTime() - now)}`
-      : '자동 마감 시각이 설정되어 있지 않습니다.'
+      ? formatRemaining(new Date(closeAt).getTime() - now)
+      : '자동 마감 없음'
+
+  const cardClass = 'flex flex-col rounded-3xl border-[1.5px] border-line bg-white p-6'
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4 py-10">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-gray-900">{result.title}</h1>
-          {result.closed && (
-            <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs font-medium text-white">
-              마감
+    <div className="min-h-screen bg-tint">
+      <AppHeader>
+        <Link to="/new" className="text-[15px] text-muted hover:text-ink">
+          내 투표
+        </Link>
+      </AppHeader>
+      <main className="mx-auto flex w-full max-w-280 flex-col gap-8 px-6 pt-12 pb-24">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <PollStatusBadge closed={result.closed} />
+            <span className="text-sm text-muted">
+              참여 코드 <b className="font-display font-normal tracking-wider text-ink">{code}</b>
             </span>
-          )}
+          </div>
+          <h1 className="font-display text-4xl leading-tight tracking-tight">{result.title}</h1>
         </div>
-        <p className="text-sm text-gray-500">참여 코드: {code}</p>
-        <p className="text-sm text-gray-500">{remainingLabel}</p>
-        <p className="text-sm text-gray-500">총 {result.totalVotes}표</p>
-      </div>
 
-      <div className="flex flex-col gap-3">
-        {result.options.map((option) => {
-          const percentage =
-            result.totalVotes === 0 ? 0 : Math.round((option.voteCount / result.totalVotes) * 100)
-          return (
-            <div key={option.id} className="flex flex-col gap-1">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-gray-900">{option.content}</span>
-                <span className="text-gray-500">
-                  {option.voteCount}표 ({percentage}%)
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
-                <div
-                  className="h-full rounded-full bg-gray-900"
-                  style={{ width: `${percentage}%` }}
-                />
-              </div>
+        <div className="flex flex-wrap items-start gap-6">
+          <section className="flex min-w-0 flex-[1_1_560px] flex-col gap-6 rounded-3xl border-[1.5px] border-line bg-white p-6 shadow-[0_20px_48px_rgba(13,59,140,0.08)] sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-xl">
+                {result.closed ? '최종 결과' : '실시간 결과'}
+              </h2>
+              <span className="font-display text-[15px] text-muted">총 {result.totalVotes}표</span>
             </div>
-          )
-        })}
-      </div>
+            <ResultBars
+              options={result.options}
+              totalVotes={result.totalVotes}
+              label={`${result.title} 결과`}
+            />
+            {!result.closed && (
+              <p className="text-sm text-muted">표가 들어오는 대로 바로 바뀌어요.</p>
+            )}
+          </section>
 
-      <label className="flex items-center justify-between gap-2 rounded-md border border-gray-300 px-4 py-3">
-        <span className="text-sm font-medium text-gray-700">스크린에 실시간 결과 표시</span>
-        <input
-          type="checkbox"
-          checked={showResultsOnScreen}
-          onChange={(event) => handleToggleShowResults(event.target.checked)}
-          className="h-5 w-5"
-        />
-      </label>
+          <div className="flex max-w-full min-w-0 flex-[1_1_320px] flex-col gap-5">
+            <section className={`${cardClass} gap-2`}>
+              <h2 className="font-display text-base text-muted">남은 시간</h2>
+              <p
+                className={`font-display leading-tight text-brand ${
+                  closeAt && !result.closed ? 'text-5xl' : 'text-3xl'
+                }`}
+              >
+                {remainingLabel}
+              </p>
+            </section>
 
-      <Link
-        to={`/${code}/screen`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-center text-sm font-medium text-gray-700 underline"
-      >
-        화면 열기
-      </Link>
+            <section className={`${cardClass} gap-4`}>
+              <h2 className="font-display text-base text-muted">프로젝터 화면</h2>
+              <label className="flex cursor-pointer items-center justify-between gap-4">
+                <span className="flex flex-col gap-1">
+                  <span className="font-display text-[17px]">실시간 결과 표시</span>
+                  <span className="text-sm text-muted">끄면 질문과 선택지만 보여요</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={showResultsOnScreen}
+                  onChange={(event) => handleToggleShowResults(event.target.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className="relative h-7.5 w-13 flex-none rounded-full bg-[#C9D6E8] transition-colors peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand after:absolute after:top-[3px] after:left-[3px] after:h-6 after:w-6 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:after:left-6.25 motion-reduce:transition-none motion-reduce:after:transition-none"
+                />
+              </label>
+              <Link
+                to={`/${code}/screen`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand font-display text-white hover:bg-brand-hover"
+              >
+                <ScreenIcon />
+                화면 열기
+              </Link>
+            </section>
 
-      {errorMessage && <p className="text-center text-sm text-red-600">{errorMessage}</p>}
-
-      <div className="flex flex-col items-center gap-2">
-        {!result.closed && (
-          <button
-            type="button"
-            disabled={closeMutation.isPending}
-            onClick={() => closeMutation.mutate()}
-            className="text-sm font-medium text-gray-500 underline disabled:opacity-50"
-          >
-            {closeMutation.isPending ? '마감하는 중...' : '투표 마감하기'}
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={deleteMutation.isPending}
-          onClick={handleDelete}
-          className="text-sm font-medium text-red-500 underline disabled:opacity-50"
-        >
-          {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
-        </button>
-      </div>
-    </main>
+            <section className={`${cardClass} gap-2.5`}>
+              <h2 className="mb-1.5 font-display text-base text-muted">투표 관리</h2>
+              {errorMessage && <p className="text-sm text-danger">{errorMessage}</p>}
+              {!result.closed && (
+                <button
+                  type="button"
+                  disabled={closeMutation.isPending}
+                  onClick={() => closeMutation.mutate()}
+                  className="h-12 rounded-2xl border-[1.5px] border-line bg-white font-display text-brand hover:bg-track disabled:opacity-50"
+                >
+                  {closeMutation.isPending ? '마감하는 중...' : '투표 마감하기'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={deleteMutation.isPending}
+                onClick={handleDelete}
+                className="h-11 rounded-2xl font-display text-[15px] text-danger hover:bg-red-50 disabled:opacity-50"
+              >
+                {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
+              </button>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
   )
 }
