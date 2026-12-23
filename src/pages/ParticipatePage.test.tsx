@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getPoll } from '../api/polls'
 import { markVoted } from '../lib/votedPolls'
 import ParticipatePage from './ParticipatePage'
@@ -41,6 +41,11 @@ function renderPage() {
 describe('ParticipatePage', () => {
   beforeEach(() => {
     localStorage.clear()
+    vi.mocked(getPoll).mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('투표하지 않은 코드면 투표 폼이 보인다', async () => {
@@ -81,5 +86,39 @@ describe('ParticipatePage', () => {
     expect(await screen.findByRole('heading', { name: poll.title })).toBeInTheDocument()
     expect(screen.getByText('마감된 투표예요')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '투표하기' })).not.toBeInTheDocument()
+  })
+
+  it('마감 시간이 있으면 남은 시간이 1초마다 줄어든다', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.mocked(getPoll).mockResolvedValue({
+      ...poll,
+      closeAt: new Date(Date.now() + 90_000).toISOString(),
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('1분 30초 남음')).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(screen.getByText('1분 29초 남음')).toBeInTheDocument()
+  })
+
+  it('보는 중에 마감 시간이 지나면 마감 안내로 바뀌고 투표 정보를 다시 불러온다', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.mocked(getPoll).mockResolvedValue({
+      ...poll,
+      closeAt: new Date(Date.now() + 2000).toISOString(),
+    })
+
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: '투표하기' })).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(screen.getByText('마감된 투표예요')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '투표하기' })).not.toBeInTheDocument()
+    expect(getPoll).toHaveBeenCalledTimes(2)
   })
 })

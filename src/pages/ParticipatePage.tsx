@@ -129,7 +129,10 @@ export default function ParticipatePage() {
     },
   })
 
-  const ticking = !!pollQuery.data?.closeAt && !pollQuery.data.closed
+  const closeAtMs = pollQuery.data?.closeAt ? new Date(pollQuery.data.closeAt).getTime() : null
+  // 서버 상태를 다시 받기 전이라도 마감 시간이 지나면 마감된 투표로 보여준다.
+  const expired = closeAtMs !== null && now >= closeAtMs
+  const ticking = closeAtMs !== null && !pollQuery.data?.closed && !expired
   useEffect(() => {
     if (!ticking) {
       return
@@ -137,6 +140,13 @@ export default function ParticipatePage() {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS)
     return () => clearInterval(timer)
   }, [ticking])
+
+  const { refetch } = pollQuery
+  useEffect(() => {
+    if (expired) {
+      refetch()
+    }
+  }, [expired, refetch])
 
   if (!code) {
     return null
@@ -172,7 +182,7 @@ export default function ParticipatePage() {
     return null
   }
 
-  if (poll.closed) {
+  if (poll.closed || expired) {
     return (
       <MessageScreen
         icon={<ClosedIcon />}
@@ -207,7 +217,7 @@ export default function ParticipatePage() {
     )
   }
 
-  const remaining = poll.closeAt ? formatRemaining(new Date(poll.closeAt).getTime() - now) : null
+  const remaining = closeAtMs !== null ? formatRemaining(closeAtMs - now) : null
 
   return (
     <MobileShell>
