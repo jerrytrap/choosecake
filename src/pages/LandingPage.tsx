@@ -202,6 +202,12 @@ export default function LandingPage() {
           </a>
           <Link
             to={CREATE_PATH}
+            className="inline-flex h-11 items-center rounded-2xl border-[1.5px] border-line bg-white px-4.5 font-display text-[15px] text-brand hover:bg-track"
+          >
+            내 투표
+          </Link>
+          <Link
+            to={CREATE_PATH}
             className="inline-flex h-11 items-center rounded-2xl bg-brand px-4.5 font-display text-[15px] text-white hover:bg-brand-hover"
           >
             투표 만들기
