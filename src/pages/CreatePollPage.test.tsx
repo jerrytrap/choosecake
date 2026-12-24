@@ -139,6 +139,49 @@ describe('CreatePollPage', () => {
     expect(closeAtMs).toBeLessThanOrEqual(after + 5 * 60_000)
   })
 
+  it.each([
+    { hours: '1', minutes: '30', total: 90 },
+    { hours: '6', minutes: '', total: 360 },
+    { hours: '', minutes: '45', total: 45 },
+  ])(
+    '직접 지정한 $hours시간 $minutes분을 합쳐 closeAt을 계산해 보낸다',
+    async ({ hours, minutes, total }) => {
+      const user = userEvent.setup()
+      vi.mocked(getMyPolls).mockResolvedValue([])
+      vi.mocked(createPoll).mockResolvedValue({
+        code: '123456',
+        title: '점심 뭐 먹지?',
+        options: [],
+        closeAt: null,
+        closed: false,
+      })
+
+      renderPage()
+
+      await user.type(await screen.findByLabelText('질문'), '점심 뭐 먹지?')
+      const optionInputs = screen.getAllByPlaceholderText(/선택지 \d/)
+      await user.type(optionInputs[0], '한식')
+      await user.type(optionInputs[1], '중식')
+      await user.click(screen.getByRole('button', { name: '직접 지정' }))
+      if (hours) {
+        await user.type(screen.getByLabelText('마감까지 남은 시간'), hours)
+      }
+      if (minutes) {
+        await user.type(screen.getByLabelText('마감까지 남은 분'), minutes)
+      }
+      const before = Date.now()
+      await user.click(screen.getByRole('button', { name: '투표 만들기' }))
+      const after = Date.now()
+
+      await waitFor(() => {
+        expect(createPoll).toHaveBeenCalled()
+      })
+      const closeAtMs = new Date(vi.mocked(createPoll).mock.calls[0]![0].closeAt!).getTime()
+      expect(closeAtMs).toBeGreaterThanOrEqual(before + total * 60_000 - 1000)
+      expect(closeAtMs).toBeLessThanOrEqual(after + total * 60_000)
+    },
+  )
+
   it('직접 지정 시 범위를 벗어나면 에러 메시지를 보여준다', async () => {
     const user = userEvent.setup()
     vi.mocked(getMyPolls).mockResolvedValue([])
@@ -150,11 +193,12 @@ describe('CreatePollPage', () => {
     await user.type(optionInputs[0], '한식')
     await user.type(optionInputs[1], '중식')
     await user.click(screen.getByRole('button', { name: '직접 지정' }))
-    await user.type(screen.getByPlaceholderText('분'), '1500')
+    await user.type(screen.getByLabelText('마감까지 남은 시간'), '6')
+    await user.type(screen.getByLabelText('마감까지 남은 분'), '1')
     await user.click(screen.getByRole('button', { name: '투표 만들기' }))
 
     expect(
-      await screen.findByText('마감 시간은 1분 이상 24시간 이내로 설정해주세요.'),
+      await screen.findByText('마감 시간은 1분 이상 6시간 이내로 설정해주세요.'),
     ).toBeInTheDocument()
     expect(createPoll).not.toHaveBeenCalled()
   })

@@ -12,7 +12,8 @@ import { loadTurnstile, type TurnstileApi } from '../lib/turnstile'
 const MIN_OPTIONS = 2
 const MAX_OPTIONS = 10
 const MAX_LENGTH = 255
-const MAX_CLOSE_MINUTES = 24 * 60
+const MAX_CLOSE_HOURS = 6
+const MAX_CLOSE_MINUTES = MAX_CLOSE_HOURS * 60
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY
 
 const CLOSE_PRESETS = [
@@ -38,6 +39,7 @@ export default function CreatePollPage() {
   const [title, setTitle] = useState('')
   const [options, setOptions] = useState(['', ''])
   const [closeOption, setCloseOption] = useState<CloseOption>('5분')
+  const [customHours, setCustomHours] = useState('')
   const [customMinutes, setCustomMinutes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
@@ -134,8 +136,9 @@ export default function CreatePollPage() {
     if (preset.minutes !== 'custom') {
       return preset.minutes
     }
-    const parsed = Number(customMinutes)
-    return Number.isInteger(parsed) ? parsed : null
+    const hours = Number(customHours)
+    const minutes = Number(customMinutes)
+    return hours * 60 + minutes
   }
 
   function handleSubmit(event: React.FormEvent) {
@@ -154,7 +157,7 @@ export default function CreatePollPage() {
 
     const minutes = resolveCloseMinutes()
     if (minutes === null || minutes < 1 || minutes > MAX_CLOSE_MINUTES) {
-      setErrorMessage('마감 시간은 1분 이상 24시간 이내로 설정해주세요.')
+      setErrorMessage(`마감 시간은 1분 이상 ${MAX_CLOSE_HOURS}시간 이내로 설정해주세요.`)
       return
     }
     const closeAt = formatKstDateTime(new Date(Date.now() + minutes * 60_000))
@@ -262,6 +265,8 @@ export default function CreatePollPage() {
 
   const inputClass =
     'h-13 w-full min-w-0 rounded-2xl border-[1.5px] border-line bg-white px-4 text-base text-ink placeholder:text-muted/70 focus:border-2 focus:border-brand focus:outline-none'
+  const closeTimeInputClass =
+    'h-11 w-16 rounded-full border-[1.5px] border-line bg-white text-center font-display text-base text-ink focus:border-2 focus:border-brand focus:outline-none'
 
   return (
     <div className="min-h-screen bg-tint">
@@ -347,7 +352,8 @@ export default function CreatePollPage() {
 
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2 font-display text-base">
-              자동 마감 <span className="font-sans text-sm text-muted">· 최대 24시간</span>
+              자동 마감{' '}
+              <span className="font-sans text-sm text-muted">· 최대 {MAX_CLOSE_HOURS}시간</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {CLOSE_PRESETS.map((preset) => {
@@ -372,16 +378,26 @@ export default function CreatePollPage() {
             {closeOption === '직접 지정' ? (
               <div className="flex items-center gap-2">
                 <input
-                  type="number"
-                  min={1}
-                  max={MAX_CLOSE_MINUTES}
-                  value={customMinutes}
-                  onChange={(event) => setCustomMinutes(event.target.value)}
-                  placeholder="분"
-                  aria-label="마감까지 남은 분"
-                  className={`${inputClass} w-28`}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={customHours}
+                  onChange={(event) => setCustomHours(event.target.value.replace(/\D/g, ''))}
+                  aria-label="마감까지 남은 시간"
+                  className={closeTimeInputClass}
                 />
-                <span className="text-sm text-muted">분 뒤 마감</span>
+                <span className="flex-none text-base">시간</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={customMinutes}
+                  onChange={(event) => setCustomMinutes(event.target.value.replace(/\D/g, ''))}
+                  aria-label="마감까지 남은 분"
+                  className={closeTimeInputClass}
+                />
+                <span className="flex-none text-base">분</span>
+                <span className="flex-none text-sm text-muted">뒤 마감</span>
               </div>
             ) : (
               <p className="text-sm text-muted">만들고 {closeOption} 뒤에 자동으로 마감돼요.</p>
