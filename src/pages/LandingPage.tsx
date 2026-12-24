@@ -7,15 +7,14 @@ import Logo from '../components/Logo'
 const CREATE_PATH = '/new'
 
 const SAMPLE_RESULTS = [
-  { label: '김치찌개', percentage: 30, width: 100, leader: true },
-  { label: '마라탕', percentage: 20, width: 67 },
-  { label: '쌀국수', percentage: 20, width: 67 },
-  { label: '돈까스', percentage: 17, width: 57 },
-  { label: '샐러드', percentage: 13, width: 43 },
+  { label: '환경', count: 10, percentage: 31, width: 100, leader: true },
+  { label: '교육', count: 8, percentage: 25, width: 80 },
+  { label: '건강', count: 7, percentage: 22, width: 70 },
+  { label: '문화', count: 4, percentage: 13, width: 40 },
+  { label: '여행', count: 3, percentage: 9, width: 30 },
 ]
 
-const SAMPLE_OPTIONS = ['김치찌개', '마라탕', '쌀국수', '돈까스', '샐러드']
-const SAMPLE_SELECTED = '마라탕'
+const SAMPLE_SELECTED = '교육'
 
 function LineIcon({ children }: { children: ReactNode }) {
   return (
@@ -47,7 +46,7 @@ const QR_ICON = (
 const STEPS = [
   {
     title: '1. 질문 만들기',
-    body: '질문과 선택지만 적으면 바로 시작할 수 있어요.',
+    body: '질문과 선택지만 적으면 바로 시작해요.',
     icon: (
       <LineIcon>
         <path d="M4 20h4L19 9l-4-4L4 16v4z" />
@@ -57,12 +56,12 @@ const STEPS = [
   },
   {
     title: '2. QR 띄우기',
-    body: '화면에 QR과 참여 코드가 크게 떠요. 참가자는 휴대폰으로 찍고 바로 들어와요.',
+    body: '화면에 QR과 참여 코드가 크게 떠요.\n참가자는 휴대폰으로 찍고 바로 들어와요.',
     icon: QR_ICON,
   },
   {
     title: '3. 결과 함께 보기',
-    body: '실시간으로 결과가 보여요. 마감하면 결과가 한 장으로 남아요.',
+    body: '실시간으로 결과가 보여요.\n마감하면 결과가 한 장으로 남아요.',
     icon: (
       <LineIcon>
         <path d="M12 3a9 9 0 1 0 9 9h-9z" />
@@ -75,12 +74,12 @@ const STEPS = [
 const FEATURES = [
   {
     title: '가입 없이 바로',
-    body: '진행자도 참가자도 회원가입이 없어요. 링크 하나로 시작해요.',
+    body: '진행자도 참가자도 회원가입이 없어요.\n링크 하나로 시작해요.',
     icon: QR_ICON,
   },
   {
     title: '무기명은 진짜 무기명',
-    body: '누가 참여했는지와 무엇을 골랐는지를 따로 저장해요. 진행자도 알 수 없어요.',
+    body: '누가 무엇을 골랐는지 진행자도 알 수 없어요.',
     icon: (
       <LineIcon>
         <rect x="4" y="11" width="16" height="10" rx="2" />
@@ -89,8 +88,8 @@ const FEATURES = [
     ),
   },
   {
-    title: '다 같이 보기',
-    body: '프로젝터용 화면이 따로 있어요. 실시간 결과를 보여 줄지는 진행자가 정해요.',
+    title: '띄우기 좋은 화면',
+    body: '프로젝터용 화면이 따로 있어요.\n결과를 보여 줄지는 진행자가 정해요.',
     icon: <ScreenIcon size={28} />,
   },
 ]
@@ -105,10 +104,10 @@ function ResultPreview() {
     <div className="flex min-w-0 flex-[0_1_320px] flex-col gap-4.5 rounded-3xl border-[1.5px] border-line bg-white p-7 shadow-[0_20px_48px_rgba(13,59,140,0.10)]">
       <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 font-display text-[13px] text-muted">
         <span>실시간 결과</span>
-        <span>32표 · 01:24 남음</span>
+        <span>총 32표 · 01:24 남음</span>
       </div>
-      <p className="font-display text-xl leading-snug">오늘 점심, 뭐 먹을까요?</p>
-      <ul aria-label="점심 메뉴 투표 결과 예시" className="flex flex-col gap-3.5">
+      <p className="font-display text-xl leading-snug">조별 과제 주제, 무엇으로 할까요?</p>
+      <ul aria-label="조별 과제 주제 투표 결과 예시" className="flex flex-col gap-3.5">
         {SAMPLE_RESULTS.map((item) => (
           <li key={item.label} className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between font-display text-[15px]">
@@ -120,7 +119,9 @@ function ResultPreview() {
                   </span>
                 )}
               </span>
-              <span>{item.percentage}%</span>
+              <span>
+                {item.count}표 · <span className="text-muted">{item.percentage}%</span>
+              </span>
             </div>
             <div className="h-3.5 rounded-full bg-track">
               <div
@@ -131,7 +132,7 @@ function ResultPreview() {
           </li>
         ))}
       </ul>
-      <p className="text-[13px] text-muted">표가 들어오는 대로 막대가 자라요</p>
+      <p className="text-[13px] text-muted">표가 들어오는 대로 바로 바뀌어요.</p>
     </div>
   )
 }
@@ -142,37 +143,45 @@ function PhonePreview() {
       aria-hidden="true"
       className="mt-24 hidden w-50 flex-none flex-col gap-2.5 rounded-[32px] border-[7px] border-ink bg-white px-3.5 pt-5.5 pb-4 shadow-[0_20px_40px_rgba(15,30,61,0.18)] sm:flex"
     >
+      <span className="inline-flex items-center gap-1 self-start rounded-full bg-track px-2 py-1 font-display text-[11px] leading-none text-brand">
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+        01:24 남음
+      </span>
       <p className="font-display text-[15px] leading-snug">
-        오늘 점심,
-        <br />뭐 먹을까요?
+        조별 과제 주제,
+        <br />
+        무엇으로 할까요?
       </p>
       <p className="text-xs text-muted">하나만 골라 주세요</p>
-      {SAMPLE_OPTIONS.map((option) =>
-        option === SAMPLE_SELECTED ? (
+      {SAMPLE_RESULTS.map(({ label }) =>
+        label === SAMPLE_SELECTED ? (
           <div
-            key={option}
-            className="flex h-11 items-center justify-between rounded-xl border-2 border-brand bg-track px-3.5 font-display text-sm text-brand"
+            key={label}
+            className="flex h-11 items-center gap-2 rounded-xl border-2 border-brand bg-track px-3 font-display text-sm text-brand"
           >
-            {option}
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M5 12l5 5 9-10" />
-            </svg>
+            <span className="flex size-3.5 items-center justify-center rounded-full border-2 border-brand">
+              <span className="size-1.5 rounded-full bg-brand" />
+            </span>
+            {label}
           </div>
         ) : (
           <div
-            key={option}
-            className="flex h-11 items-center rounded-xl border-[1.5px] border-line bg-white px-3.5 text-sm"
+            key={label}
+            className="flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm"
           >
-            {option}
+            <span className="size-3.5 rounded-full border-[1.5px] border-[#9DB6DA]" />
+            {label}
           </div>
         ),
       )}
@@ -213,8 +222,9 @@ export default function LandingPage() {
                 결과는 실시간으로
               </h1>
               <p className="text-[19px] leading-relaxed text-muted">
-                가입 없이 QR 하나로 모두가 참여해요. 표가 들어오는 대로 결과가 막대 그래프로 바로
-                보여요.
+                가입 없이 QR 하나로 모두가 참여해요.
+                <br />
+                표가 들어오는 대로 결과가 바로 보여요.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link to={CREATE_PATH} className={primaryButton}>
@@ -224,7 +234,6 @@ export default function LandingPage() {
                   어떻게 쓰나요?
                 </a>
               </div>
-              <p className="text-sm text-muted">회원가입 없음 · 앱 설치 없음</p>
             </div>
             <div className="flex min-w-0 flex-[1_1_480px] flex-wrap items-start justify-center gap-4.5">
               <ResultPreview />
@@ -249,7 +258,9 @@ export default function LandingPage() {
                     {step.icon}
                   </span>
                   <h3 className="font-display text-[19px]">{step.title}</h3>
-                  <p className="text-[15px] leading-relaxed text-muted">{step.body}</p>
+                  <p className="text-[15px] leading-relaxed break-keep whitespace-pre-line text-muted">
+                    {step.body}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -269,7 +280,9 @@ export default function LandingPage() {
                   </span>
                   <div className="flex flex-col gap-1.5">
                     <h3 className="font-display text-lg">{feature.title}</h3>
-                    <p className="text-[15px] leading-relaxed text-muted">{feature.body}</p>
+                    <p className="text-[15px] leading-relaxed break-keep whitespace-pre-line text-muted">
+                      {feature.body}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -282,7 +295,7 @@ export default function LandingPage() {
             <div className="flex flex-wrap items-center justify-between gap-8 rounded-[28px] bg-brand px-10 py-14">
               <div className="flex flex-[1_1_360px] flex-col gap-3">
                 <h2 className="font-display text-[34px] leading-snug tracking-tight text-white">
-                  다음 모임에서 한 조각 나눠 볼까요?
+                  다음 모임에서 의견 나눠 볼까요?
                 </h2>
                 <p className="text-[17px] text-[#D6E4F7]">가입 없이 지금 바로 시작할 수 있어요.</p>
               </div>
