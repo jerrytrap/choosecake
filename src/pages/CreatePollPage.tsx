@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { createPoll, deletePoll, getMyPolls } from '../api/polls'
 import AppHeader from '../components/AppHeader'
-import { ChartIcon, CloseIcon, PhoneIcon, PlusIcon, ScreenIcon } from '../components/icons'
+import { ChartIcon, CloseIcon, PlusIcon, ScreenIcon } from '../components/icons'
 import PollStatusBadge from '../components/PollStatusBadge'
 import StatusScreen, { RetryButton } from '../components/StatusScreen'
 import { loadTurnstile, type TurnstileApi } from '../lib/turnstile'
@@ -12,7 +12,8 @@ import { loadTurnstile, type TurnstileApi } from '../lib/turnstile'
 const MIN_OPTIONS = 2
 const MAX_OPTIONS = 10
 const MAX_LENGTH = 255
-const MAX_CLOSE_MINUTES = 24 * 60
+const MAX_CLOSE_HOURS = 6
+const MAX_CLOSE_MINUTES = MAX_CLOSE_HOURS * 60
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY
 
 const CLOSE_PRESETS = [
@@ -38,6 +39,7 @@ export default function CreatePollPage() {
   const [title, setTitle] = useState('')
   const [options, setOptions] = useState(['', ''])
   const [closeOption, setCloseOption] = useState<CloseOption>('5분')
+  const [customHours, setCustomHours] = useState('')
   const [customMinutes, setCustomMinutes] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
@@ -134,8 +136,9 @@ export default function CreatePollPage() {
     if (preset.minutes !== 'custom') {
       return preset.minutes
     }
-    const parsed = Number(customMinutes)
-    return Number.isInteger(parsed) ? parsed : null
+    const hours = Number(customHours)
+    const minutes = Number(customMinutes)
+    return hours * 60 + minutes
   }
 
   function handleSubmit(event: React.FormEvent) {
@@ -154,7 +157,7 @@ export default function CreatePollPage() {
 
     const minutes = resolveCloseMinutes()
     if (minutes === null || minutes < 1 || minutes > MAX_CLOSE_MINUTES) {
-      setErrorMessage('마감 시간은 1분 이상 24시간 이내로 설정해주세요.')
+      setErrorMessage(`마감 시간은 1분 이상 ${MAX_CLOSE_HOURS}시간 이내로 설정해주세요.`)
       return
     }
     const closeAt = formatKstDateTime(new Date(Date.now() + minutes * 60_000))
@@ -200,6 +203,10 @@ export default function CreatePollPage() {
             <p className="text-[17px] leading-relaxed text-muted">
               새 투표를 만들려면 지금 투표를 먼저 삭제해 주세요.
             </p>
+            <p className="text-sm leading-relaxed break-keep text-muted">
+              투표는 7일 뒤 자동으로 삭제돼요. 이 브라우저에서만 관리할 수 있고, 쿠키를 지우면 다시
+              찾을 수 없어요.
+            </p>
           </div>
 
           {errorMessage && <p className="text-sm text-danger">{errorMessage}</p>}
@@ -241,17 +248,9 @@ export default function CreatePollPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate(`/${poll.code}`)}
-                    className="inline-flex h-12 items-center gap-2 rounded-2xl border-[1.5px] border-line bg-white px-5 font-display text-brand hover:bg-track"
-                  >
-                    <PhoneIcon />
-                    투표 화면 보기
-                  </button>
-                  <button
-                    type="button"
                     disabled={deleteMutation.isPending}
                     onClick={() => handleDelete(poll.code)}
-                    className="ml-auto h-12 rounded-2xl px-4 font-display text-danger hover:bg-red-50 disabled:opacity-50"
+                    className="ml-auto h-12 rounded-2xl border-[1.5px] border-danger bg-white px-5 font-display text-danger hover:bg-red-50 disabled:opacity-50"
                   >
                     삭제하기
                   </button>
@@ -266,6 +265,8 @@ export default function CreatePollPage() {
 
   const inputClass =
     'h-13 w-full min-w-0 rounded-2xl border-[1.5px] border-line bg-white px-4 text-base text-ink placeholder:text-muted/70 focus:border-2 focus:border-brand focus:outline-none'
+  const closeTimeInputClass =
+    'h-11 w-16 rounded-full border-[1.5px] border-line bg-white text-center font-display text-base text-ink focus:border-2 focus:border-brand focus:outline-none'
 
   return (
     <div className="min-h-screen bg-tint">
@@ -295,7 +296,7 @@ export default function CreatePollPage() {
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="점심 뭐 먹지?"
+              placeholder="질문"
               maxLength={MAX_LENGTH}
               className={`${inputClass} text-[17px]`}
             />
@@ -351,7 +352,8 @@ export default function CreatePollPage() {
 
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2 font-display text-base">
-              자동 마감 <span className="font-sans text-sm text-muted">· 최대 24시간</span>
+              자동 마감{' '}
+              <span className="font-sans text-sm text-muted">· 최대 {MAX_CLOSE_HOURS}시간</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {CLOSE_PRESETS.map((preset) => {
@@ -376,16 +378,26 @@ export default function CreatePollPage() {
             {closeOption === '직접 지정' ? (
               <div className="flex items-center gap-2">
                 <input
-                  type="number"
-                  min={1}
-                  max={MAX_CLOSE_MINUTES}
-                  value={customMinutes}
-                  onChange={(event) => setCustomMinutes(event.target.value)}
-                  placeholder="분"
-                  aria-label="마감까지 남은 분"
-                  className={`${inputClass} w-28`}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={customHours}
+                  onChange={(event) => setCustomHours(event.target.value.replace(/\D/g, ''))}
+                  aria-label="마감까지 남은 시간"
+                  className={closeTimeInputClass}
                 />
-                <span className="text-sm text-muted">분 뒤 마감</span>
+                <span className="flex-none text-base">시간</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={customMinutes}
+                  onChange={(event) => setCustomMinutes(event.target.value.replace(/\D/g, ''))}
+                  aria-label="마감까지 남은 분"
+                  className={closeTimeInputClass}
+                />
+                <span className="flex-none text-base">분</span>
+                <span className="flex-none text-sm text-muted">뒤 마감</span>
               </div>
             ) : (
               <p className="text-sm text-muted">만들고 {closeOption} 뒤에 자동으로 마감돼요.</p>
@@ -403,6 +415,10 @@ export default function CreatePollPage() {
           >
             {createMutation.isPending ? '만드는 중...' : '투표 만들기'}
           </button>
+          <p className="-mt-3 text-center text-sm leading-relaxed break-keep text-muted">
+            투표는 7일 뒤 자동으로 삭제돼요. 쿠키를 지우거나 시크릿 창을 닫으면 그 전에도 결과를
+            보거나 관리할 수 없어요.
+          </p>
         </form>
       </main>
     </div>

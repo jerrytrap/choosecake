@@ -1,7 +1,7 @@
 ---
 name: create-pr
-description: 현재 브랜치에서 작업하던 내용을 바탕으로 PR을 생성한다.
-argument-hint: "[합쳐질 브랜치, 예: dev]"
+description: 현재 브랜치에서 작업하던 내용을 바탕으로 PR을 생성한다. PR을 생성할 땐 꼭 이 스킬을 사용한다.
+argument-hint: "[합쳐질 브랜치, 예: main]"
 disable-model-invocation: true
 allowed-tools: Read Grep Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git switch *) Bash(git push *) Bash(npm run *) Bash(npm test*) Bash(gh pr *) Skill(review-code *)
 ---

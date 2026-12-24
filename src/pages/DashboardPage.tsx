@@ -12,7 +12,7 @@ import {
 } from '../api/polls'
 import type { PollResultResponse } from '../api/types'
 import AppHeader from '../components/AppHeader'
-import { ScreenIcon } from '../components/icons'
+import { LinkIcon, PhoneIcon, ScreenIcon } from '../components/icons'
 import PollStatusBadge from '../components/PollStatusBadge'
 import ResultBars from '../components/ResultBars'
 import StatusScreen, { RetryButton } from '../components/StatusScreen'
@@ -21,6 +21,7 @@ import { getShowResultsOnScreen, setShowResultsOnScreen } from '../lib/screenSet
 
 const POLL_INTERVAL_MS = 3000
 const TICK_MS = 1000
+const COPY_FEEDBACK_MS = 2000
 
 export default function DashboardPage() {
   const { code } = useParams<{ code: string }>()
@@ -28,6 +29,7 @@ export default function DashboardPage() {
   const queryClient = useQueryClient()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [streamFailed, setStreamFailed] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [now, setNow] = useState(() => Date.now())
   const [showResultsOnScreen, setShowResultsOnScreenState] = useState(() =>
     code ? getShowResultsOnScreen(code) : false,
@@ -98,6 +100,25 @@ export default function DashboardPage() {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS)
     return () => clearInterval(timer)
   }, [result?.closed])
+
+  useEffect(() => {
+    if (copyStatus !== 'copied') {
+      return
+    }
+    const timer = setTimeout(() => setCopyStatus('idle'), COPY_FEEDBACK_MS)
+    return () => clearTimeout(timer)
+  }, [copyStatus])
+
+  const participateUrl = `${window.location.origin}/${code}`
+
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(participateUrl)
+      setCopyStatus('copied')
+    } catch {
+      setCopyStatus('failed')
+    }
+  }
 
   function handleToggleShowResults(value: boolean) {
     if (!code) {
@@ -253,6 +274,34 @@ export default function DashboardPage() {
               </p>
             </section>
 
+            <section className={`${cardClass} gap-2.5`}>
+              <h2 className="mb-1.5 font-display text-base text-muted">투표 참여</h2>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand font-display text-white hover:bg-brand-hover"
+              >
+                <LinkIcon />
+                <span aria-live="polite">
+                  {copyStatus === 'copied' ? '복사했어요' : '투표 링크 복사하기'}
+                </span>
+              </button>
+              {copyStatus === 'failed' && (
+                <p role="alert" className="text-sm break-all text-danger">
+                  복사하지 못했습니다. 링크를 직접 복사해 주세요: {participateUrl}
+                </p>
+              )}
+              <Link
+                to={`/${code}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-white font-display text-brand hover:bg-track"
+              >
+                <PhoneIcon />
+                투표 화면 보기
+              </Link>
+            </section>
+
             <section className={`${cardClass} gap-4`}>
               <h2 className="font-display text-base text-muted">프로젝터 화면</h2>
               <label className="flex cursor-pointer items-center justify-between gap-4">
@@ -299,7 +348,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={deleteMutation.isPending}
                 onClick={handleDelete}
-                className="h-11 rounded-2xl font-display text-[15px] text-danger hover:bg-red-50 disabled:opacity-50"
+                className="h-12 rounded-2xl border-[1.5px] border-danger bg-white font-display text-danger hover:bg-red-50 disabled:opacity-50"
               >
                 {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
               </button>

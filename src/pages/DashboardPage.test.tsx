@@ -133,4 +133,39 @@ describe('DashboardPage', () => {
 
     expect(getShowResultsOnScreen('123456')).toBe(true)
   })
+
+  it('투표 화면 링크를 보여주고 투표 링크를 복사한다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMyPolls).mockResolvedValue([poll])
+    vi.mocked(getPoll).mockResolvedValue(poll)
+    vi.mocked(getResults).mockResolvedValue(result)
+    vi.mocked(subscribeToResultsStream).mockReturnValue(vi.fn())
+
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: '투표 화면 보기' })).toHaveAttribute(
+      'href',
+      '/123456',
+    )
+
+    await user.click(screen.getByRole('button', { name: '투표 링크 복사하기' }))
+
+    expect(await screen.findByText('복사했어요')).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/123456`)
+  })
+
+  it('링크 복사에 실패하면 직접 복사할 수 있게 주소를 보여준다', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
+    vi.mocked(getMyPolls).mockResolvedValue([poll])
+    vi.mocked(getPoll).mockResolvedValue(poll)
+    vi.mocked(getResults).mockResolvedValue(result)
+    vi.mocked(subscribeToResultsStream).mockReturnValue(vi.fn())
+
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: '투표 링크 복사하기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${window.location.origin}/123456`)
+  })
 })

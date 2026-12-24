@@ -109,6 +109,7 @@ export default function ParticipatePage() {
     queryKey: ['poll', code],
     queryFn: () => getPoll(code!),
     enabled: !!code,
+    retry: false,
   })
 
   const voteMutation = useMutation({
@@ -162,9 +163,10 @@ export default function ParticipatePage() {
     )
   }
 
-  if (pollQuery.isError) {
-    const isNotFound =
-      pollQuery.error instanceof ApiError && pollQuery.error.code === 'POLL_NOT_FOUND'
+  const isNotFound =
+    pollQuery.error instanceof ApiError && pollQuery.error.code === 'POLL_NOT_FOUND'
+  // 이미 불러온 투표가 있으면 재조회에 실패해도 보던 화면을 유지한다.
+  if (pollQuery.isError && (!pollQuery.data || isNotFound)) {
     return (
       <MobileShell tinted>
         <main className="flex flex-1 flex-col items-center justify-center gap-4 px-5 text-center">

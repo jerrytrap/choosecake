@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import { getPoll } from '../api/polls'
 import { markVoted } from '../lib/votedPolls'
 import ParticipatePage from './ParticipatePage'
@@ -27,7 +28,7 @@ const poll = {
 
 function renderPage() {
   const queryClient = new QueryClient()
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/123456']}>
         <Routes>
@@ -36,6 +37,7 @@ function renderPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 describe('ParticipatePage', () => {
@@ -120,5 +122,44 @@ describe('ParticipatePage', () => {
     expect(screen.getByText('마감된 투표예요')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '투표하기' })).not.toBeInTheDocument()
     expect(getPoll).toHaveBeenCalledTimes(2)
+  })
+
+  it('처음부터 투표를 불러오지 못하면 오류와 재시도 버튼을 보여준다', async () => {
+    vi.mocked(getPoll).mockRejectedValue(new Error('network'))
+
+    renderPage()
+
+    expect(await screen.findByText('투표 정보를 불러오지 못했습니다.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
+  })
+
+  it('이미 불러온 투표는 재조회에 실패해도 보던 화면을 유지한다', async () => {
+    vi.mocked(getPoll).mockResolvedValueOnce(poll).mockRejectedValue(new Error('network'))
+
+    const queryClient = renderPage()
+    await screen.findByRole('button', { name: '투표하기' })
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ['poll', poll.code] })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(queryClient.getQueryState(['poll', poll.code])?.status).toBe('error')
+    expect(screen.getByRole('button', { name: '투표하기' })).toBeInTheDocument()
+    expect(screen.queryByText('투표 정보를 불러오지 못했습니다.')).not.toBeInTheDocument()
+  })
+
+  it('보는 중에 투표가 삭제되면 재조회 후 없는 투표라고 알려준다', async () => {
+    vi.mocked(getPoll)
+      .mockResolvedValueOnce(poll)
+      .mockRejectedValue(new ApiError(404, 'POLL_NOT_FOUND', '투표를 찾을 수 없습니다.'))
+
+    const queryClient = renderPage()
+    await screen.findByRole('button', { name: '투표하기' })
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ['poll', poll.code] })
+    })
+
+    expect(await screen.findByText('존재하지 않는 투표 코드입니다.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '투표하기' })).not.toBeInTheDocument()
   })
 })
