@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { createPoll, deletePoll, getMyPolls } from '../api/polls'
 import AppHeader from '../components/AppHeader'
-import { ChartIcon, CloseIcon, PhoneIcon, PlusIcon, ScreenIcon } from '../components/icons'
+import { ChartIcon, CloseIcon, PlusIcon, ScreenIcon } from '../components/icons'
 import PollStatusBadge from '../components/PollStatusBadge'
 import StatusScreen, { RetryButton } from '../components/StatusScreen'
 import { loadTurnstile, type TurnstileApi } from '../lib/turnstile'
@@ -238,14 +238,6 @@ export default function CreatePollPage() {
                   >
                     <ScreenIcon />
                     화면 띄우기
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/${poll.code}`)}
-                    className="inline-flex h-12 items-center gap-2 rounded-2xl border-[1.5px] border-line bg-white px-5 font-display text-brand hover:bg-track"
-                  >
-                    <PhoneIcon />
-                    투표 화면 보기
                   </button>
                   <button
                     type="button"

@@ -12,7 +12,7 @@ import {
 } from '../api/polls'
 import type { PollResultResponse } from '../api/types'
 import AppHeader from '../components/AppHeader'
-import { ScreenIcon } from '../components/icons'
+import { PhoneIcon, ScreenIcon } from '../components/icons'
 import PollStatusBadge from '../components/PollStatusBadge'
 import ResultBars from '../components/ResultBars'
 import StatusScreen, { RetryButton } from '../components/StatusScreen'
@@ -251,6 +251,19 @@ export default function DashboardPage() {
               >
                 {remainingLabel}
               </p>
+            </section>
+
+            <section className={`${cardClass} gap-2.5`}>
+              <h2 className="mb-1.5 font-display text-base text-muted">투표 참여</h2>
+              <Link
+                to={`/${code}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-white font-display text-brand hover:bg-track"
+              >
+                <PhoneIcon />
+                투표 화면 보기
+              </Link>
             </section>
 
             <section className={`${cardClass} gap-4`}>
