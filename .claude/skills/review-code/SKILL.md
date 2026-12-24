@@ -7,7 +7,7 @@ allowed-tools: Read Grep Glob Bash(gh pr view *) Bash(gh pr diff *) Bash(gh api 
 ---
 
 # 리뷰 절차
-1. 리뷰할 PR 번호는 "$ARGUMENTS"다. 비어 있으면 현재 브랜치의 PR을 쓴다. PR이 없으면 멈추고 알린다.
+1. 리뷰할 PR 번호는 "$ARGUMENTS"다. PR이 없으면 멈추고 알린다.
 2. `gh pr view`로 PR 설명과 브랜치를 확인한다.
    현재 브랜치가 PR의 작업 브랜치와 다르면 멈추고 알린다.
    로컬 HEAD가 PR 최신 커밋과 다르면 멈추고 알린다.
