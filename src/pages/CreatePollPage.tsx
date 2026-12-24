@@ -296,7 +296,7 @@ export default function CreatePollPage() {
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="점심 뭐 먹지?"
+              placeholder="질문"
               maxLength={MAX_LENGTH}
               className={`${inputClass} text-[17px]`}
             />
