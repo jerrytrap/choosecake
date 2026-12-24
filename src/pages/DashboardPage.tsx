@@ -299,7 +299,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={deleteMutation.isPending}
                 onClick={handleDelete}
-                className="h-11 rounded-2xl font-display text-[15px] text-danger hover:bg-red-50 disabled:opacity-50"
+                className="h-12 rounded-2xl border-[1.5px] border-danger bg-white font-display text-danger hover:bg-red-50 disabled:opacity-50"
               >
                 {deleteMutation.isPending ? '삭제하는 중...' : '투표 삭제하기'}
               </button>

@@ -251,7 +251,7 @@ export default function CreatePollPage() {
                     type="button"
                     disabled={deleteMutation.isPending}
                     onClick={() => handleDelete(poll.code)}
-                    className="ml-auto h-12 rounded-2xl px-4 font-display text-danger hover:bg-red-50 disabled:opacity-50"
+                    className="ml-auto h-12 rounded-2xl border-[1.5px] border-danger bg-white px-5 font-display text-danger hover:bg-red-50 disabled:opacity-50"
                   >
                     삭제하기
                   </button>
