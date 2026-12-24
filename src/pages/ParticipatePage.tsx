@@ -109,6 +109,7 @@ export default function ParticipatePage() {
     queryKey: ['poll', code],
     queryFn: () => getPoll(code!),
     enabled: !!code,
+    retry: false,
   })
 
   const voteMutation = useMutation({
