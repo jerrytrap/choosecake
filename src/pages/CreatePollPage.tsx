@@ -200,6 +200,10 @@ export default function CreatePollPage() {
             <p className="text-[17px] leading-relaxed text-muted">
               새 투표를 만들려면 지금 투표를 먼저 삭제해 주세요.
             </p>
+            <p className="text-sm leading-relaxed break-keep text-muted">
+              투표는 7일 뒤 자동으로 삭제돼요. 이 브라우저에서만 관리할 수 있고, 쿠키를 지우면 다시
+              찾을 수 없어요.
+            </p>
           </div>
 
           {errorMessage && <p className="text-sm text-danger">{errorMessage}</p>}
@@ -395,6 +399,10 @@ export default function CreatePollPage() {
           >
             {createMutation.isPending ? '만드는 중...' : '투표 만들기'}
           </button>
+          <p className="-mt-3 text-center text-sm leading-relaxed break-keep text-muted">
+            투표는 7일 뒤 자동으로 삭제돼요. 쿠키를 지우거나 시크릿 창을 닫으면 그 전에도 결과를
+            보거나 관리할 수 없어요.
+          </p>
         </form>
       </main>
     </div>
